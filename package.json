@@ -1,0 +1,21 @@
+{
+  "name": "ensemble-simulator",
+  "version": "1.0.0",
+  "description": "Interactive Ensemble & Random Forest Educational Simulator",
+  "main": "index.html",
+  "scripts": {
+    "dev": "npx -y vite",
+    "start": "npx -y vite",
+    "build": "npx -y vite build",
+    "preview": "npx -y vite preview"
+  },
+  "keywords": [
+    "ensemble",
+    "random-forest",
+    "machine-learning",
+    "education",
+    "simulator"
+  ],
+  "author": "",
+  "license": "ISC"
+}

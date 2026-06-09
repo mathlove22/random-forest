@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>숲을 보는 머신러닝: 앙상블 & 랜덤 포레스트 시뮬레이터</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@300;400;500;700;800&family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="glass-bg"></div>
+    <div class="app-container">
+        <!-- HEADER -->
+        <header class="app-header">
+            <div class="header-logo">
+                <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 2L2 22h20L12 2z" stroke-linejoin="round" />
+                    <circle cx="12" cy="13" r="3" />
+                    <path d="M12 5l-4 8h8l-4-8z" />
+                </svg>
+                <div class="logo-text">
+                    <h1>숲을 보는 머신러닝</h1>
+                    <span class="subtitle">앙상블 & 랜덤 포레스트 시뮬레이터 (Ensemble & Random Forest)</span>
+                </div>
+            </div>
+            <div class="header-badge">심화 학습 도구</div>
+        </header>
+
+        <!-- MAIN LAYOUT -->
+        <main class="main-content">
+            <!-- LEFT COLUMN: PLAYGROUND & CANVAS -->
+            <div class="left-column-wrapper">
+                <section class="playground-panel card">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
+                            <h2>대화형 2D 샌드박스 (Playground)</h2>
+                        </div>
+                        <span class="status-indicator">실시간 학습 대기 중</span>
+                    </div>
+
+                    <!-- Canvas Area -->
+                    <div class="canvas-wrapper">
+                        <canvas id="boundary-canvas" width="500" height="500"></canvas>
+                        <canvas id="points-canvas" width="500" height="500"></canvas>
+                        <div id="canvas-tooltip" class="tooltip hidden">
+                            <div class="tooltip-title">예측 정보</div>
+                            <div class="tooltip-body"></div>
+                        </div>
+                    </div>
+
+                    <!-- Canvas Controls -->
+                    <div class="canvas-controls">
+                        <div class="class-selector">
+                            <button id="btn-class-a" class="class-btn class-a active" data-class="0">
+                                <span class="dot class-a-dot"></span>
+                                클래스 A (빨강)
+                            </button>
+                            <button id="btn-class-b" class="class-btn class-b" data-class="1">
+                                <span class="dot class-b-dot"></span>
+                                클래스 B (파랑)
+                            </button>
+                        </div>
+
+                        <div class="preset-controls">
+                            <label for="preset-select">샘플 데이터셋:</label>
+                            <select id="preset-select">
+                                <option value="custom">직접 그리기 (비어 있음)</option>
+                                <option value="linear">선형 분리 가능 (쉬움)</option>
+                                <option value="circular">원형 분포 (배깅 효과 최고)</option>
+                                <option value="moons">초승달 모양 (과적합 유도)</option>
+                                <option value="noise">노이즈가 많은 데이터 (과적합 vs 일반화)</option>
+                            </select>
+                        </div>
+
+                        <div class="action-buttons">
+                            <button id="btn-clear" class="btn btn-secondary">
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18m-2 0v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6m3 0V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>
+                                초기화
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Step 3: Ensemble aggregating / voting (Moved from right column) -->
+                <section class="card voting-card" id="step-voting">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+                            <h2>3단계: 배깅(Bagging) & 다수결 투표(Voting)</h2>
+                        </div>
+                        <div class="ensemble-view-toggle">
+                            <button id="btn-show-ensemble" class="btn btn-sm btn-primary active">
+                                최종 앙상블 결정 경계 보기
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="voting-live-panel">
+                            <div class="voting-header">
+                                <span>실시간 투표 현황 (마우스를 캔버스에 올려보세요!)</span>
+                            </div>
+                            <div class="voting-bars">
+                                <div class="vote-bar-wrapper">
+                                    <span class="vote-label">빨강 투표</span>
+                                    <div class="progress-track">
+                                        <div id="vote-bar-a" class="progress-fill class-a" style="width: 50%;"></div>
+                                    </div>
+                                    <span id="vote-count-a" class="vote-count">0표</span>
+                                </div>
+                                <div class="vote-bar-wrapper">
+                                    <span class="vote-label">파랑 투표</span>
+                                    <div class="progress-track">
+                                        <div id="vote-bar-b" class="progress-fill class-b" style="width: 50%;"></div>
+                                    </div>
+                                    <span id="vote-count-b" class="vote-count">0표</span>
+                                </div>
+                            </div>
+                            <div class="voting-verdict" id="voting-verdict">
+                                마우스 위치 예측: <span class="verdict-text">-</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- RIGHT COLUMN: CONTROLS & STEP-BY-STEP VISUALIZER -->
+            <section class="control-panel">
+                <!-- Hyperparameter Settings Card -->
+                <div class="card settings-card">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                            <h2>모델 하이퍼파라미터 (설정)</h2>
+                        </div>
+                    </div>
+                    
+                    <div class="settings-grid">
+                        <!-- Trees count -->
+                        <div class="setting-item">
+                            <div class="setting-label">
+                                <span>나무 개수 (n_estimators)</span>
+                                <span id="val-num-trees" class="badge">5</span>
+                            </div>
+                            <input type="range" id="param-num-trees" min="1" max="15" value="5" step="1">
+                            <span class="setting-desc">개별 의사결정나무의 총 개수입니다. 많을수록 숲이 풍부해집니다.</span>
+                        </div>
+
+                        <!-- Tree Max Depth -->
+                        <div class="setting-item">
+                            <div class="setting-label">
+                                <span>최대 깊이 (max_depth)</span>
+                                <span id="val-max-depth" class="badge">3</span>
+                            </div>
+                            <input type="range" id="param-max-depth" min="1" max="6" value="3" step="1">
+                            <span class="setting-desc">개별 나무의 질문 단계 깊이입니다. 깊을수록 나무 한 그루가 과적합되기 쉽습니다.</span>
+                        </div>
+
+                        <!-- Toggle Switches -->
+                        <div class="toggle-group">
+                            <div class="toggle-item">
+                                <label class="switch-container">
+                                    <input type="checkbox" id="param-bootstrap" checked>
+                                    <span class="switch-slider"></span>
+                                </label>
+                                <div class="toggle-text">
+                                    <span class="toggle-title">부트스트랩 샘플링 (Bootstrap)</span>
+                                    <span class="toggle-desc">중복 허용 랜덤 샘플링을 적용하여 다양성을 부여합니다.</span>
+                                </div>
+                            </div>
+
+                            <div class="toggle-item">
+                                <label class="switch-container">
+                                    <input type="checkbox" id="param-feature-bagging" checked>
+                                    <span class="switch-slider"></span>
+                                </label>
+                                <div class="toggle-text">
+                                    <span class="toggle-title">피처 배깅 (Random Feature Split)</span>
+                                    <span class="toggle-desc">노드 분할 시 무작위 특성(X 또는 Y)만 고려해 학습합니다 (랜덤 포레스트 핵심).</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Steps Visualizer Card -->
+                <div class="card flow-card">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg>
+                            <h2>앙상블 핵심 워크플로우 (Flow)</h2>
+                        </div>
+                    </div>
+
+                    <div class="flow-steps">
+                        <!-- Step 1: Bootstrap sampling status -->
+                        <div class="flow-step" id="step-bootstrap">
+                            <div class="step-num">1</div>
+                            <div class="step-content">
+                                <div class="step-title">부트스트랩 무작위 추출</div>
+                                <div class="step-details">
+                                    <p>원본 데이터 <strong id="orig-data-count">0</strong>개 중 중복을 허용하여 각 나무에 들어갈 샘플을 생성했습니다.</p>
+                                    <div class="bootstrap-visualization" id="bootstrap-visuals">
+                                        <!-- Mini preview boxes showing sampling distribution per tree -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Step 2: Individual trees list -->
+                        <div class="flow-step" id="step-trees">
+                            <div class="step-num">2</div>
+                            <div class="step-content">
+                                <div class="step-title">개별 나무 학습 결과 (의사결정나무 목록)</div>
+                                <div class="step-details">
+                                    <p class="instruction-text">카드를 클릭하여 개별 나무의 <strong>독립적인 결정 경계</strong>를 샌드박스에 덮어씌워 보세요!</p>
+                                    <div class="trees-grid" id="trees-container">
+                                        <!-- Trained tree items will be injected here -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- BOTTOM PANEL: LEARNING RESOURCES & MISSIONS -->
+        <section class="bottom-panel">
+            <!-- Missions Section -->
+            <div class="card mission-card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                        <h2>실습 미션 챌린지 (Missions)</h2>
+                    </div>
+                </div>
+                <div class="missions-container">
+                    <div class="mission-item" id="mission-1">
+                        <div class="mission-status">미완료</div>
+                        <div class="mission-info">
+                            <h3 class="mission-title">미션 1: 단일 나무의 과적합(Overfitting) 관찰하기</h3>
+                            <p class="mission-desc">샘플 데이터셋을 <strong>'초승달 모양'</strong>으로 바꾸고, <strong>나무 개수 = 1개, 최대 깊이 = 6</strong>으로 설정해 보세요. 결정 경계가 데이터를 너무 복잡하고 뾰족뾰족하게 학습하는 현상(과적합)을 확인하세요.</p>
+                            <button class="btn btn-sm btn-mission-action" data-mission="1">미션 조건 자동 설정</button>
+                        </div>
+                    </div>
+
+                    <div class="mission-item" id="mission-2">
+                        <div class="mission-status">미완료</div>
+                        <div class="mission-info">
+                            <h3 class="mission-title">미션 2: 앙상블의 힘 (집단지성과 일반화)</h3>
+                            <p class="mission-desc">동일한 초승달 데이터셋에서 <strong>나무 개수 = 15개, 최대 깊이 = 4</strong>로 설정해 보세요. 개별 나무는 울퉁불퉁하지만, 이들이 결합된 최종 앙상블 경계는 훨씬 부드럽고 안정적으로 변하는 것을 확인하세요.</p>
+                            <button class="btn btn-sm btn-mission-action" data-mission="2">미션 조건 자동 설정</button>
+                        </div>
+                    </div>
+
+                    <div class="mission-item" id="mission-3">
+                        <div class="mission-status">미완료</div>
+                        <div class="mission-info">
+                            <h3 class="mission-title">미션 3: 부트스트랩의 마법 (다양성이 사라진다면?)</h3>
+                            <p class="mission-desc"><strong>나무 개수 = 5개</strong>인 상태에서 <strong>부트스트랩 샘플링 스위치를 꺼(OFF)</strong> 보세요. 그리고 개별 나무들을 클릭해 각각의 결정 경계를 비교해 보세요. 다양성이 사라져 모든 나무가 완벽하게 일치해 버리는 문제를 관찰해 보세요.</p>
+                            <button class="btn btn-sm btn-mission-action" data-mission="3">미션 조건 자동 설정</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Glossary Section -->
+            <div class="card glossary-card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+                        <h2>개념 백과사전 (Glossary)</h2>
+                    </div>
+                </div>
+                <div class="glossary-grid">
+                    <div class="glossary-item">
+                        <div class="glossary-term">과적합 (Overfitting)</div>
+                        <div class="glossary-definition">기계학습 모델이 훈련 데이터에 너무 과도하게 맞춰져서, 새로운 데이터(테스트 데이터)에 대한 예측 성능이 오히려 떨어지는 현상입니다. 복잡한 모델일수록 과적합에 취약합니다.</div>
+                    </div>
+                    <div class="glossary-item">
+                        <div class="glossary-term">부트스트랩 (Bootstrap)</div>
+                        <div class="glossary-definition">전체 원본 데이터셋에서 <strong>중복을 허용하여</strong> 무작위로 샘플을 추출하는 방식입니다. 이를 통해 각 의사결정나무가 조금씩 서로 다른 데이터셋을 가지고 학습하게 하여 모델의 다양성을 극대화합니다.</div>
+                    </div>
+                    <div class="glossary-item">
+                        <div class="glossary-term">배깅 (Bagging)</div>
+                        <div class="glossary-definition"><strong>B</strong>ootstrap <strong>Agg</strong>regat<strong>ing</strong>의 약자로, 여러 개의 부트스트랩 샘플에 대해 개별 모델을 훈련시킨 후, 그 예측 결과들을 종합(Aggregating, 분류에서는 다수결 투표)하여 최종 결론을 내는 앙상블 기법입니다.</div>
+                    </div>
+                    <div class="glossary-item">
+                        <div class="glossary-term">랜덤 포레스트 (Random Forest)</div>
+                        <div class="glossary-definition">여러 개의 의사결정나무를 배깅 방식으로 결합한 모델입니다. 특히 노드를 분할할 때 모든 특성(Feature) 대신 무작위로 일부 특성만 고려(피처 배깅)하게 만들어 나무들의 상관관계를 한층 더 낮추고 일반화 성능을 향상시킵니다.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Application Script -->
+    <script src="app.js"></script>
+</body>
+</html>
